@@ -3,6 +3,8 @@
 Checklist do que falta neste repositório para atender a **Avaliação A3 — Projeto Fase 3: Pipeline Completo, DevSecOps e Observabilidade**, conforme [`enunciado-A3.md`](enunciado-A3.md).
 
 > Levantamento feito em 01/12/2026 sobre o estado atual do repositório (fim da A2).
+>
+> A pasta `Documentation/` da A2 foi removida no commit `3f309f6`. Os arquivos antigos continuam no histórico e podem ser consultados com `git show 3f309f6^:Documentation/<arquivo>.md`.
 
 ## Resumo
 
@@ -31,7 +33,7 @@ Hoje o `ci-cd.yml` só faz `dotnet format`, testes, build, e2e e deploy. Não h�
 - [ ] **Quality gate:** definir o critério de falha (ex.: falhar com vulnerabilidade `HIGH`/`CRITICAL`) para o pipeline barrar o build.
 - [ ] Publicar os relatórios de segurança como artifact (ex.: SARIF na aba *Security* do GitHub ou arquivo no `evidencias-pipeline`).
 - [ ] Ajustar a ordem do pipeline para: **Testes/SAST → Build → scan da imagem → Push → Deploy**.
-- [ ] Atualizar `Documentation/CI-CD.md` com as novas etapas.
+- [ ] Documentar as novas etapas do pipeline no README (o antigo `CI-CD.md` pode servir de base).
 
 ## 2. Stack de observabilidade e telemetria
 
@@ -67,13 +69,14 @@ Hoje a aplicação só expõe `/health` e `/version`. Não há métricas, logs e
 O `README.md` atual descreve a A2. Precisa ser atualizado para a A3.
 
 - [ ] **Arquitetura da solução:** diagrama e descrição (API, PostgreSQL, Prometheus, Grafana, Loki, registry, ambientes).
-- [ ] **Diagrama do pipeline:** Commit → Testes/SAST → Build → scan → Push → Deploy → Observabilidade (ex.: Mermaid no README; já existe `Documentation/LINK-EXCALIDRAW.md` como possível base).
+- [ ] **Diagrama do pipeline:** Commit → Testes/SAST → Build → scan → Push → Deploy → Observabilidade (ex.: Mermaid no README; o link do Excalidraw da A2 está no antigo `LINK-EXCALIDRAW.md`).
 - [ ] **Instruções de execução local:** subir API + banco + stack de observabilidade com `docker compose`, e as URLs (API, Prometheus, Grafana).
 - [ ] **Relatório simplificado de análise de riscos / post-mortem:**
   - [ ] Riscos identificados (segurança, disponibilidade, dados, segredos) com probabilidade/impacto e mitigação.
-  - [ ] Post-mortem de um incidente (pode reaproveitar a falha simulada da `v1.1.0` em `Documentation/VERSIONAMENTO-E-ROLLBACK.md`, ou um incidente novo visto no dashboard): linha do tempo, causa raiz, correção, lições aprendidas.
+  - [ ] Post-mortem de um incidente (pode reaproveitar a falha simulada da `v1.1.0`, descrita no antigo `VERSIONAMENTO-E-ROLLBACK.md`, ou um incidente novo visto no dashboard): linha do tempo, causa raiz, correção, lições aprendidas.
 - [ ] Atualizar as seções "Tecnologias" e "Pipeline CI/CD" do README com SAST, scans e observabilidade.
-- [ ] Atualizar `Documentation/TECNOLOGIAS.md` e criar documentação da observabilidade (ex.: `Documentation/OBSERVABILIDADE.md`).
+- [ ] Documentar no README as tecnologias (o antigo `TECNOLOGIAS.md` pode servir de base) e a stack de observabilidade (componentes, métricas expostas, como acessar o dashboard).
+- [ ] Remover ou substituir os links do README que apontam para `Documentation/` (linhas 17, 41, 51, 54, 73, 76 e 90), que estão quebrados desde o commit `3f309f6`.
 - [ ] Criar `RESUMO-IMPLEMENTACAO-A3.MD`, como foi feito na A2 (opcional).
 
 ## 4. Apresentação e demonstração ao vivo
