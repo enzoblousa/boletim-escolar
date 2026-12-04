@@ -23,7 +23,7 @@ RUN dotnet publish src/MediaEscolar.Api/MediaEscolar.Api.csproj -c Release -o /a
 
 
 #imagem final, runtime alpine(apenas o necessário para rodar uma aplicação ASP.NET Core já compilada) ou seja MAIS AGILIDADE E MENOS CUSTO DE MEMORIA E ARMAZENAMENTO
-FROM mcr.microsoft.com/dotnet/aspnet:8.0-alpine AS final
+FROM mcr.microsoft.com/dotnet/aspnet:11.0-alpine AS final
 
 #metadados OCI: versão, commit e repositório de origem (o GHCR usa o "source" para ligar a imagem ao repositório)
 ARG VERSION=dev
