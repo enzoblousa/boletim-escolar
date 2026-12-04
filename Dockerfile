@@ -33,6 +33,10 @@ LABEL org.opencontainers.image.title="media-escolar-api" \
       org.opencontainers.image.revision="${REVISION}" \
       org.opencontainers.image.source="https://github.com/enzoblousa/boletim-escolar"
 
+#SEGURANÇA (DevSecOps): aplica as correções de segurança publicadas pelo Alpine (ex.: OpenSSL, BusyBox) que ainda não
+#chegaram na imagem base da Microsoft. Sem isso o scan do Trivy acusa CVEs HIGH com correção disponível e barra o pipeline
+RUN apk upgrade --no-cache
+
 #define o /app como o workfolder no container
 WORKDIR /app
 #como se fosse a ponte, copia o resultado da build passada guardada em /app e guarda na /app deste estágio final

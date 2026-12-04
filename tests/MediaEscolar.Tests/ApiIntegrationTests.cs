@@ -60,6 +60,39 @@ public class ApiIntegrationTests : IClassFixture<ApiFactory>
         Assert.Matches(@"^\d+\.\d+\.\d+", versao!.Versao);
     }
 
+    // Teste de observabilidade: /metrics deve expor no formato Prometheus as métricas usadas pelo dashboard do Grafana
+    // (latência/tráfego/erros por rota, recursos do processo e a versão em execução)
+    [Fact]
+    public async Task Metrics_DeveExporMetricasDoPrometheus()
+    {
+        // gera tráfego numa rota para garantir que o histograma de latência já tenha amostras
+        await _client.GetAsync("/alunos");
+
+        var response = await _client.GetAsync("/metrics");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var corpo = await response.Content.ReadAsStringAsync();
+        Assert.Contains("http_request_duration_seconds_bucket", corpo);
+        Assert.Contains("endpoint=\"/alunos\"", corpo);
+        Assert.Contains("process_cpu_seconds_total", corpo);
+        Assert.Contains("process_working_set_bytes", corpo);
+        Assert.Contains("media_escolar_info{versao=", corpo);
+    }
+
+    // Teste de observabilidade: nota inválida deve virar 400 e incrementar o contador de notas inválidas
+    [Fact]
+    public async Task NotaInvalida_DeveIncrementarMetricaDeNotasInvalidas()
+    {
+        var cadastro = await _client.PostAsJsonAsync("/alunos", new { nome = "Joao" }, JsonOptions);
+        var aluno = await cadastro.Content.ReadFromJsonAsync<AlunoCriadoDto>(JsonOptions);
+
+        var response = await _client.PostAsJsonAsync($"/alunos/{aluno!.Id}/notas", new { nota1 = 11.0, nota2 = 5.0 }, JsonOptions);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        var corpo = await _client.GetStringAsync("/metrics");
+        Assert.Matches(@"media_escolar_notas_invalidas_total [1-9]", corpo);
+    }
+
     private record VersaoDto(string Versao);
     private record AlunoCriadoDto(int Id, string Nome, double? Nota1, double? Nota2);
     private record AlunoConsultadoDto(int Id, string Nome, double? Nota1, double? Nota2, double? Media, string? Situacao);

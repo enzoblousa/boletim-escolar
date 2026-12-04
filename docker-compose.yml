@@ -1,5 +1,6 @@
 # Orquestração local: API + PostgreSQL
-# Uso local:   cp .env.example .env  (preencha a senha)  &&  docker compose up -d --build
+# Uso local:   cp .env.example .env  (preencha as senhas)  &&  docker compose up -d --build
+#   o .env.example também carrega docker-compose.observabilidade.yml (COMPOSE_FILE): Prometheus, Loki, Alloy e Grafana
 # Uso no deploy (pipeline): a imagem já publicada no GHCR é baixada com APP_VERSION=<versão> (ver scripts/deploy.sh)
 # Nenhuma credencial fica neste arquivo: todas vêm do .env (local, fora do git) ou dos Secrets do GitHub (pipeline)
 

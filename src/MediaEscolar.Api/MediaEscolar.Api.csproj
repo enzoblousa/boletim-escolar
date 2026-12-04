@@ -15,6 +15,10 @@
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="8.0.11" />
     <!-- Health check que testa a conexão com o banco, exposto em /health -->
     <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="8.0.11" />
+    <!-- Observabilidade: métricas no formato Prometheus em /metrics (latência, erros, tráfego, CPU/memória do processo) -->
+    <PackageReference Include="prometheus-net.AspNetCore" Version="8.2.1" />
+    <!-- Observabilidade: logs estruturados em JSON no stdout (coletados pelo Grafana Alloy e enviados ao Loki) -->
+    <PackageReference Include="Serilog.AspNetCore" Version="8.0.3" />
   </ItemGroup>
 
   <ItemGroup>
