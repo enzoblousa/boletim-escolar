@@ -1,10 +1,18 @@
 # Dependabot: abre PRs automáticos quando sai versão nova (ou correção de segurança) das dependências
+#
+# Saltos de versão MAJOR são ignorados no NuGet e nas imagens Docker. Exemplos: .NET 8 -> 11, EF Core 8 -> 9, Serilog 8 -> 11.
+# Esses saltos exigem migrar o projeto (TargetFramework, global.json, Dockerfile) e quebram o build.
+# O Dependabot continua trazendo minor e patch, que são onde chegam as correções de segurança.
+# A migração de versão major é feita de forma planejada, num PR próprio.
 version: 2
 updates:
   - package-ecosystem: nuget
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
       nuget:
         patterns: ["*"]
@@ -13,6 +21,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: "dotnet/*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
