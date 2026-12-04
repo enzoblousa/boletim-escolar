@@ -1,7 +1,7 @@
 #Dockerfile multi-stage, um roda o sdk inteiro o outro apenas o runtime do dotnet ASP (versão alpine, bem menor)
 
 #faça um pull da imagem do dotnet sdk(compilador, nugetpackages, dotnet publish etc) e nomeia de build para reuso
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 #define o diretório /src como diretório de trabalho, "entra nele"
 WORKDIR /src
 
