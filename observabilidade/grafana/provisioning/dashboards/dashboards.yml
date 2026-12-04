@@ -1,0 +1,11 @@
+# Carrega os dashboards versionados em observabilidade/grafana/dashboards/
+apiVersion: 1
+
+providers:
+  - name: media-escolar
+    folder: Media Escolar
+    type: file
+    allowUiUpdates: false
+    updateIntervalSeconds: 10
+    options:
+      path: /var/lib/grafana/dashboards

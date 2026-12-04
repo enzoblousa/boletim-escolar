@@ -1,0 +1,62 @@
+# Stack de observabilidade: Prometheus (métricas), Loki + Grafana Alloy (logs) e Grafana (dashboard)
+# Complementa o docker-compose.yml (que tem a API e o banco); os dois arquivos são carregados juntos:
+#   docker compose -f docker-compose.yml -f docker-compose.observabilidade.yml up -d --build
+# ou, com o .env copiado do .env.example (COMPOSE_FILE já lista os dois), apenas: docker compose up -d --build
+# O deploy do pipeline usa só o docker-compose.yml.
+
+services:
+  # Prometheus: coleta as métricas da API (/metrics) a cada 5s
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./observabilidade/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "${PROMETHEUS_PORT:-9090}:9090"
+
+  # Loki: armazena os logs (config padrão da imagem, single-node com armazenamento em disco local)
+  loki:
+    image: grafana/loki:3.7.11
+    restart: unless-stopped
+    command: -config.file=/etc/loki/local-config.yaml
+    volumes:
+      - loki-data:/loki
+
+  # Grafana Alloy: lê os logs JSON dos containers (via socket do Docker, somente leitura) e envia para o Loki
+  alloy:
+    image: grafana/alloy:v1.22.0
+    restart: unless-stopped
+    command: run --server.http.listen-addr=0.0.0.0:12345 --storage.path=/var/lib/alloy/data /etc/alloy/config.alloy
+    volumes:
+      - ./observabilidade/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on:
+      - loki
+
+  # Grafana: datasources (Prometheus, Loki) e dashboard provisionados a partir de observabilidade/grafana
+  grafana:
+    image: grafana/grafana:13.3.2
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?defina GRAFANA_ADMIN_PASSWORD no .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/media-escolar.json
+    volumes:
+      - ./observabilidade/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observabilidade/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "${GRAFANA_PORT:-3000}:3000"
+    depends_on:
+      - prometheus
+      - loki
+
+volumes:
+  prometheus-data:
+  loki-data:
+  grafana-data:

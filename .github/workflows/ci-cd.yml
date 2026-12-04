@@ -15,11 +15,102 @@ permissions:
 
 env:
   IMAGE_NAME: ghcr.io/${{ github.repository }}
+  # versão fixa do Trivy (scanner de vulnerabilidades); roda pela imagem oficial, sem action de terceiros
+  TRIVY_IMAGE: aquasec/trivy:0.77.0
+  # quality gate de segurança: o pipeline falha com vulnerabilidades destas severidades
+  SEVERIDADE_BLOQUEANTE: HIGH,CRITICAL
 
 jobs:
-  build-and-test:
+  # ---------------- DevSecOps: SAST ----------------
+  # CodeQL: análise estática de segurança do código C# (injeção, desserialização insegura, path traversal, etc.)
+  # Os alertas aparecem na aba Security > Code scanning do repositório
+  sast-codeql:
+    name: SAST (CodeQL)
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Inicializar CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: csharp
+          build-mode: none
+          queries: security-extended
+
+      - name: Analise CodeQL
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: sast-codeql
+
+  # ---------------- DevSecOps: dependências, segredos e IaC ----------------
+  scan-dependencias:
+    name: Scan de dependencias, segredos e IaC
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restaurar dependencias
+        run: dotnet restore MediaEscolar.sln
+
+      # NuGet Audit: consulta o banco de vulnerabilidades do GitHub para os pacotes diretos e transitivos
+      - name: Scan de dependencias NuGet (dotnet list package --vulnerable)
+        run: |
+          mkdir -p seguranca
+          dotnet list MediaEscolar.sln package --vulnerable --include-transitive | tee seguranca/nuget-vulneraveis.txt
+          dotnet list MediaEscolar.sln package --vulnerable --include-transitive --format json > seguranca/nuget-vulneraveis.json
+          BLOQUEANTES=$(jq '[.projects[].frameworks[]?.topLevelPackages[]?, .projects[].frameworks[]?.transitivePackages[]?
+            | .vulnerabilities[]? | select(.severity == "High" or .severity == "Critical")] | length' seguranca/nuget-vulneraveis.json)
+          echo "Vulnerabilidades HIGH/CRITICAL em pacotes NuGet: $BLOQUEANTES"
+          if [ "$BLOQUEANTES" -gt 0 ]; then
+            echo "::error::Quality gate: $BLOQUEANTES pacote(s) NuGet com vulnerabilidade HIGH/CRITICAL"
+            exit 1
+          fi
+
+      # Trivy fs: vulnerabilidades nas dependências (lock/csproj), segredos vazados no código e erros de configuração (Dockerfile)
+      - name: Scan do repositorio com Trivy (vulnerabilidades, segredos e IaC)
+        run: |
+          TRIVY="docker run --rm -v $HOME/.cache/trivy:/root/.cache/trivy -v $PWD:/src -w /src $TRIVY_IMAGE"
+          OPCOES="--scanners vuln,secret,misconfig --severity $SEVERIDADE_BLOQUEANTE"
+          $TRIVY fs $OPCOES --format sarif --output seguranca/trivy-repositorio.sarif .
+          $TRIVY fs $OPCOES --format table --output seguranca/trivy-repositorio.txt .
+          cat seguranca/trivy-repositorio.txt
+          $TRIVY fs $OPCOES --exit-code 1 --quiet .
+
+      - name: Enviar resultados do Trivy para a aba Security
+        if: always() && hashFiles('seguranca/trivy-repositorio.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: seguranca/trivy-repositorio.sarif
+          category: trivy-repositorio
+
+      - name: Publicar relatorios de seguranca
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: relatorios-seguranca-dependencias
+          path: seguranca
+
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      security-events: write
     steps:
     #checkout do código
       - name: Checkout
@@ -47,6 +138,24 @@ jobs:
           VERSION=""
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then VERSION="${GITHUB_REF_NAME#v}"; fi
           docker build --build-arg VERSION="$VERSION" --build-arg REVISION="$GITHUB_SHA" -t media-escolar:ci .
+
+    #DevSecOps: scan da imagem construída ANTES de qualquer push para o registry (pacotes do Alpine + runtime .NET + DLLs)
+    #quality gate: vulnerabilidade HIGH/CRITICAL com correção disponível barra o pipeline (a imagem nunca chega ao GHCR)
+      - name: Scan de vulnerabilidades da imagem (Trivy)
+        run: |
+          mkdir -p TestResults/seguranca
+          TRIVY="docker run --rm -v $HOME/.cache/trivy:/root/.cache/trivy -v /var/run/docker.sock:/var/run/docker.sock -v $PWD:/src -w /src $TRIVY_IMAGE"
+          $TRIVY image --format table --output TestResults/seguranca/trivy-imagem.txt media-escolar:ci
+          cat TestResults/seguranca/trivy-imagem.txt
+          $TRIVY image --format sarif --output TestResults/seguranca/trivy-imagem.sarif media-escolar:ci
+          $TRIVY image --severity "$SEVERIDADE_BLOQUEANTE" --ignore-unfixed --exit-code 1 --format table media-escolar:ci
+
+      - name: Enviar resultado do scan da imagem para a aba Security
+        if: always() && hashFiles('TestResults/seguranca/trivy-imagem.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: TestResults/seguranca/trivy-imagem.sarif
+          category: trivy-imagem
 
     #sobe a imagem buildada + PostgreSQL com o docker compose, roda o smoke test (health, versão, fluxo completo) e tira o screenshot do resultado
     #a senha do banco de CI é gerada na hora (banco descartável), nenhuma senha fica no código
@@ -79,8 +188,9 @@ jobs:
 
   # Publica a imagem no GitHub Container Registry com tags semver: 1.2.3, 1.2 e sha-<commit>
   # (a tag "latest" NÃO é movida aqui: só no job release, depois que a versão passou em produção)
+  # só publica se TODOS os gates passaram: testes + scan da imagem, SAST e scan de dependências
   publish:
-    needs: build-and-test
+    needs: [ build-and-test, sast-codeql, scan-dependencias ]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 20
